@@ -1,0 +1,146 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything not explicitly permitted.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Reusable Hardened Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'sakthiprakash547@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidProfile(profile) {
+      return profile is map &&
+        profile.keys().hasAll([
+          'respondentName',
+          'villageName',
+          'age',
+          'gender',
+          'education',
+          'occupation',
+          'annualIncome',
+          'incomeBeforeCSR',
+          'incomeAfterCSR',
+          'departmentRole',
+          'yearsAtAequs'
+        ]) &&
+        profile.keys().hasOnly([
+          'respondentName',
+          'villageName',
+          'age',
+          'gender',
+          'education',
+          'occupation',
+          'annualIncome',
+          'incomeBeforeCSR',
+          'incomeAfterCSR',
+          'departmentRole',
+          'yearsAtAequs'
+        ]) &&
+        profile.respondentName is string && profile.respondentName.size() >= 1 && profile.respondentName.size() <= 120 &&
+        profile.villageName is string && profile.villageName.size() >= 1 && profile.villageName.size() <= 120 &&
+        profile.age is number && profile.age >= 10 && profile.age <= 120 &&
+        profile.gender in ['Male', 'Female', 'Other'] &&
+        profile.education in ['Illiterate', 'Primary', 'High School', 'PUC', 'Graduate & above'] &&
+        profile.occupation in ['Agriculture', 'Daily Wage Labor', 'Industrial Worker', 'Business', 'Other'] &&
+        profile.annualIncome is number && profile.annualIncome >= 0 && profile.annualIncome <= 100000000 &&
+        profile.incomeBeforeCSR is number && profile.incomeBeforeCSR >= 0 && profile.incomeBeforeCSR <= 100000000 &&
+        profile.incomeAfterCSR is number && profile.incomeAfterCSR >= 0 && profile.incomeAfterCSR <= 100000000 &&
+        profile.departmentRole is string && profile.departmentRole.size() <= 120 &&
+        profile.yearsAtAequs is number && profile.yearsAtAequs >= 0 && profile.yearsAtAequs <= 60;
+    }
+
+    function isValidSurveyResponse(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'objectiveType',
+          'profile',
+          'answers',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId',
+          'objectiveType',
+          'profile',
+          'answers',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.objectiveType in ['objective1', 'objective2', 'objective3'] &&
+        isValidProfile(data.profile) &&
+        data.answers is map && data.answers.size() <= 40 &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---- Admin Registry (Server-managed) ----
+    match /admins/{adminId} {
+      allow get: if isVerified() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // ---- CSR Survey Responses ----
+    match /surveyResponses/{responseId} {
+      allow get: if isVerified() && isValidId(responseId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+
+      allow list: if isVerified() && (
+        resource.data.ownerId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isVerified() &&
+        isValidId(responseId) &&
+        isValidSurveyResponse(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(responseId) &&
+        isValidSurveyResponse(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().objectiveType == existing().objectiveType &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['profile', 'answers', 'notes', 'updatedAt']) &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow delete: if isVerified() && isValidId(responseId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+    }
+  }
+}

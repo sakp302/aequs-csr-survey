@@ -1,0 +1,75 @@
+{
+  "entities": {
+    "SurveyResponse": {
+      "title": "SurveyResponse",
+      "description": "A completed or draft CSR impact assessment survey response submitted under Objective 1, Objective 2, or Objective 3.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the surveyor who created this response.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "objectiveType": {
+          "type": "string",
+          "description": "Which AEQUS CSR survey objective this record belongs to.",
+          "enum": ["objective1", "objective2", "objective3"]
+        },
+        "profile": {
+          "type": "object",
+          "description": "Part I respondent socio-economic profile fields."
+        },
+        "answers": {
+          "type": "object",
+          "description": "Map of questionId to selected response code (bounded to max 40 entries)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional field surveyor remarks.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set when the record is created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set whenever the record is created or updated."
+        }
+      },
+      "required": ["ownerId", "objectiveType", "profile", "answers", "notes", "createdAt", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Registry document identifying authorized CSR administrators.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        }
+      },
+      "required": ["uid", "role"]
+    }
+  },
+  "firestore": {
+    "/surveyResponses/{responseId}": {
+      "schema": { "$ref": "SurveyResponse" },
+      "description": "Stores individual survey responses across Objective 1, Objective 2, and Objective 3."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "AdminUser" },
+      "description": "Server-managed administrator role registry."
+    }
+  }
+}

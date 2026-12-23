@@ -1,0 +1,6 @@
+{
+  "name": "AEQUS CSR Impact Survey",
+  "description": "Socio-economic and environmental CSR impact assessment survey portal for AEQUS Limited, Belagavi with objective-wise forms, spreadsheet data view, reports, and Excel export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
